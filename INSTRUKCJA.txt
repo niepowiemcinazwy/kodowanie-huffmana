@@ -1,0 +1,19 @@
+PROJEKT: Kodowanie Huffmana
+AUTOR: Dawid Wawer
+
+INSTRUKCJA OBSŁUGI:
+1. Program należy uruchomić w środowisku obsługującym język C (np. Visual Studio Code z kompilatorem GCC lub CL).
+2. Po uruchomieniu wyświetla się menu główne podzielone na dwie części:
+   - Operacje na Kolejce Priorytetowej (opcje 1-4) pozwalają przetestować strukturę kopca.
+   - Algorytm Huffmana (opcje 5-6) służy do kompresji i dekompresji plików.
+
+PRZYKŁAD UŻYCIA (KOMPRESJA):
+1. Utwórz plik tekstowy z danymi (np. wejscie.txt).
+2. W programie wybierz opcję 5.
+3. Podaj nazwę pliku wejściowego (wejscie.txt) oraz wynikowego (wynik.txt).
+4. Plik wynik.txt będzie zawierał słownik oraz skompresowany ciąg bitów.
+
+FORMAT PLIKU WYNIKOWEGO:
+W pliku wynikowym znajduje się słownik w formacie:
+Znak: Częstość - Kod Binarny
+Po słowniku następuje separator "---", a pod nim zakodowana treść.
