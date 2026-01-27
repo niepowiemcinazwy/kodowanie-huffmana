@@ -17,3 +17,6 @@ FORMAT PLIKU WYNIKOWEGO:
 W pliku wynikowym znajduje się słownik w formacie:
 Znak: Częstość - Kod Binarny
 Po słowniku następuje separator "---", a pod nim zakodowana treść.
+
+LINK DO REPO (GITHUB):
+https://github.com/niepowiemcinazwy/kodowanie-huffmana

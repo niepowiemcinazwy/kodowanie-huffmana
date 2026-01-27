@@ -159,16 +159,18 @@ void storeCodes(struct MinHeapNode* root, int arr[], int top, char codes[256][MA
 }
 
 void huffmanCompression(char* inputFile, char* outputFile) {
-    FILE *in = fopen(inputFile, "r");
+    FILE *in = fopen(inputFile, "rb");
     if (!in) {
         printf("\n [!] Blad: Nie mozna otworzyc pliku wejsciowego: %s\n", inputFile);
         return;
     }
 
     int freq[256] = {0};
-    char ch;
-    while ((ch = fgetc(in)) != EOF) {
-        freq[(unsigned char)ch]++;
+    int ch_int;
+    long totalChars = 0;
+    while ((ch_int = fgetc(in)) != EOF) {
+        freq[(unsigned char)ch_int]++;
+        totalChars++;
     }
     fclose(in);
 
@@ -196,12 +198,14 @@ void huffmanCompression(char* inputFile, char* outputFile) {
 
     storeCodes(root, arr, top, codes);
 
-    FILE *out = fopen(outputFile, "w");
+    FILE *out = fopen(outputFile, "wb");
     if (!out) {
         printf("\n [!] Blad: Nie mozna utworzyc pliku wyjsciowego.\n");
         return;
     }
 
+    fprintf(out, "TOTAL_CHARS: %ld\n", totalChars);
+    
     printf("\n ----------------------------------------\n");
     printf(" Generowanie slownika i kodow:\n");
     for (int i = 0; i < size; i++) {
@@ -210,29 +214,55 @@ void huffmanCompression(char* inputFile, char* outputFile) {
     }
     printf(" ----------------------------------------\n");
     
-    fprintf(out, "---\n"); 
+    fprintf(out, "---\n");
 
-    in = fopen(inputFile, "r");
-    while ((ch = fgetc(in)) != EOF) {
-        fprintf(out, "%s", codes[(unsigned char)ch]);
+    in = fopen(inputFile, "rb");
+    
+    unsigned char buffer = 0;
+    int bitCount = 0;
+
+    while ((ch_int = fgetc(in)) != EOF) {
+        char *code = codes[(unsigned char)ch_int];
+        for (int i = 0; code[i] != '\0'; i++) {
+            buffer = buffer << 1;
+            if (code[i] == '1') {
+                buffer = buffer | 1;
+            }
+            bitCount++;
+            
+            if (bitCount == 8) {
+                fputc(buffer, out);
+                buffer = 0;
+                bitCount = 0;
+            }
+        }
     }
+    
+    if (bitCount > 0) {
+        buffer = buffer << (8 - bitCount);
+        fputc(buffer, out);
+    }
+
     fclose(in);
     fclose(out);
     printf(" [OK] Sukces! Wynik zapisano w: %s\n", outputFile);
+    printf(" (Plik wynikowy bedzie zawieral dziwne znaki po slowniku - to normalne!)\n");
 }
 
 void huffmanDecompression(char* inputFile, char* outputFile) {
-    FILE *in = fopen(inputFile, "r");
+    FILE *in = fopen(inputFile, "rb");
     if (!in) {
         printf("\n [!] Blad: Nie mozna otworzyc pliku: %s\n", inputFile);
         return;
     }
-    FILE *out = fopen(outputFile, "w");
-    if (!out) {
-        printf("\n [!] Blad: Nie mozna utworzyc pliku: %s\n", outputFile);
-        fclose(in);
-        return;
+    
+    long totalChars = 0;
+    if (fscanf(in, "TOTAL_CHARS: %ld", &totalChars) != 1) {
+         printf("\n [!] Blad formatu pliku (brak naglowka TOTAL_CHARS).\n");
+         fclose(in);
+         return;
     }
+    fgetc(in);
 
     char mapChars[256];
     char mapCodes[256][MAX_TREE_HT];
@@ -242,7 +272,7 @@ void huffmanDecompression(char* inputFile, char* outputFile) {
     printf("\n [1/2] Wczytywanie slownika...\n");
     while(fgets(line, sizeof(line), in)) {
         if(strcmp(line, "---\n") == 0 || strcmp(line, "---\r\n") == 0) break;
-        
+
         char c = line[0];
         char *token = strstr(line, " - ");
         if(token) {
@@ -252,26 +282,44 @@ void huffmanDecompression(char* inputFile, char* outputFile) {
             mapSize++;
         }
     }
+    
+    FILE *out = fopen(outputFile, "w");
+    if (!out) {
+        printf("\n [!] Blad: Nie mozna utworzyc pliku: %s\n", outputFile);
+        fclose(in);
+        return;
+    }
 
-    printf(" [2/2] Dekodowanie tresci...\n");
-    char ch;
+    printf(" [2/2] Dekodowanie bitowe...\n");
+    
+    int ch_int;
     char currentCode[MAX_TREE_HT] = "";
-    while((ch = fgetc(in)) != EOF) {
-        if(ch != '0' && ch != '1') continue;
+    long decodedCount = 0;
 
-        int len = strlen(currentCode);
-        currentCode[len] = ch;
-        currentCode[len+1] = '\0';
+    while((ch_int = fgetc(in)) != EOF && decodedCount < totalChars) {
+        unsigned char byte = (unsigned char)ch_int;
+        
+        for (int i = 7; i >= 0; i--) {
+            int bit = (byte >> i) & 1;
+            
+            int len = strlen(currentCode);
+            if (bit == 1) strcat(currentCode, "1");
+            else strcat(currentCode, "0");
 
-        for(int i = 0; i < mapSize; i++) {
-            if(strcmp(currentCode, mapCodes[i]) == 0) {
-                fputc(mapChars[i], out);
-                currentCode[0] = '\0';
-                break;
+            for(int j = 0; j < mapSize; j++) {
+                if(strcmp(currentCode, mapCodes[j]) == 0) {
+                    fputc(mapChars[j], out);
+                    decodedCount++;
+                    currentCode[0] = '\0';
+                    
+                    if(decodedCount == totalChars) goto end_decoding;
+                    break;
+                }
             }
         }
     }
 
+end_decoding:
     fclose(in);
     fclose(out);
     printf("\n [OK] Sukces! Odtworzony plik: %s\n", outputFile);
@@ -297,8 +345,8 @@ int main() {
         printf("    3. Zmien priorytet (zmniejsz)\n");
         printf("    4. Zbuduj i wyswietl przykladowa kolejke\n");
         printf("\n  [ KODOWANIE HUFFMANA ]\n");
-        printf("    5. KOMPRESJA PLIKU\n");
-        printf("    6. DEKOMPRESJA PLIKU\n");
+        printf("    5. KOMPRESJA PLIKU (BITOWA)\n");
+        printf("    6. DEKOMPRESJA PLIKU (BITOWA)\n");
         printf("============================================\n");
         printf("    0. Wyjscie z programu\n");
         printf("============================================\n");
